@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chatly</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #f8f9fc;
+      --surface: #ffffff;
+      --border: #e4e7ec;
+      --primary: #3b6ef8;
+      --primary-hover: #2d5de6;
+      --text: #111827;
+      --text-muted: #6b7280;
+      --bubble-me: #3b6ef8;
+      --bubble-them: #f0f2f8;
+      --bubble-me-text: #fff;
+      --bubble-them-text: #111827;
+      --danger: #ef4444;
+      --success: #22c55e;
+      --sidebar-w: 280px;
+      --radius: 12px;
+      --shadow: 0 1px 4px rgba(0,0,0,.07), 0 4px 16px rgba(0,0,0,.05);
+    }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); height: 100dvh; overflow: hidden; display: flex; flex-direction: column; }
+    a { color: var(--primary); text-decoration: none; }
+    button { cursor: pointer; border: none; font: inherit; border-radius: var(--radius); transition: background .15s, opacity .15s; }
+    input, textarea { font: inherit; outline: none; border: 1.5px solid var(--border); border-radius: 8px; padding: 8px 12px; width: 100%; background: var(--surface); color: var(--text); transition: border-color .15s; }
+    input:focus, textarea:focus { border-color: var(--primary); }
+    .btn-primary { background: var(--primary); color: #fff; padding: 10px 20px; font-weight: 600; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-secondary { background: var(--surface); color: var(--text); padding: 10px 20px; font-weight: 500; border: 1.5px solid var(--border); }
+    .btn-secondary:hover { background: var(--bg); }
+    .btn-sm { padding: 6px 14px; font-size: 13px; font-weight: 500; border-radius: 8px; }
+    .btn-ghost { background: transparent; color: var(--text-muted); padding: 6px 10px; }
+    .btn-ghost:hover { background: var(--bg); color: var(--text); }
+    .btn-danger { background: transparent; color: var(--danger); padding: 6px 14px; font-size: 13px; font-weight: 500; border-radius: 8px; border: 1.5px solid var(--danger); }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-success:hover { opacity: .88; }
+    .hidden { display: none !important; }
+    .spinner { width: 20px; height: 20px; border: 2.5px solid var(--border); border-top-color: var(--primary); border-radius: 50%; animation: spin .7s linear infinite; display: inline-block; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .avatar { border-radius: 50%; object-fit: cover; background: var(--primary); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; flex-shrink: 0; }
+
+    /* Landing */
+    #view-landing { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; gap: 16px; padding: 24px; text-align: center; }
+    #view-landing h1 { font-size: clamp(2rem,5vw,3.5rem); font-weight: 800; letter-spacing: -1px; }
+    #view-landing p { color: var(--text-muted); max-width: 440px; font-size: 17px; line-height: 1.6; }
+    #view-landing .brand { display: flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 700; margin-bottom: 24px; color: var(--text); }
+    #view-landing .brand-icon { width: 40px; height: 40px; background: var(--primary); border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+    #view-landing .brand-icon svg { color: #fff; }
+    #view-landing .ctas { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; margin-top: 8px; }
+    #view-landing .ctas button { min-width: 150px; }
+
+    /* Auth */
+    #view-auth { display: flex; align-items: center; justify-content: center; height: 100%; background: var(--bg); }
+    #clerk-mount { min-width: 320px; max-width: 480px; width: 100%; }
+
+    /* App shell */
+    #view-app { display: flex; height: 100%; }
+    #sidebar { width: var(--sidebar-w); background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; flex-shrink: 0; }
+    #sidebar-header { padding: 16px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); }
+    #sidebar-header .brand { font-size: 18px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    #sidebar-header .brand-dot { width: 28px; height: 28px; background: var(--primary); border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+    #sidebar-nav { display: flex; gap: 4px; padding: 8px 12px; border-bottom: 1px solid var(--border); }
+    #sidebar-nav button { flex: 1; padding: 7px; font-size: 13px; font-weight: 500; background: transparent; color: var(--text-muted); border-radius: 8px; }
+    #sidebar-nav button.active { background: #eef2ff; color: var(--primary); }
+    #sidebar-content { flex: 1; overflow-y: auto; }
+    #sidebar-footer { padding: 12px; border-top: 1px solid var(--border); display: flex; align-items: center; gap: 8px; }
+    #sidebar-footer .user-name { font-size: 13px; font-weight: 600; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #sidebar-footer button { background: transparent; color: var(--text-muted); padding: 6px; border-radius: 8px; font-size: 12px; }
+    #sidebar-footer button:hover { background: var(--bg); }
+
+    /* Conversations list */
+    .conv-item { padding: 12px 14px; display: flex; align-items: center; gap: 10px; cursor: pointer; border-bottom: 1px solid var(--border); transition: background .12s; }
+    .conv-item:hover, .conv-item.active { background: #f0f4ff; }
+    .conv-item .info { flex: 1; min-width: 0; }
+    .conv-item .name { font-size: 14px; font-weight: 600; display: flex; align-items: center; justify-content: space-between; }
+    .conv-item .last-msg { font-size: 12px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; }
+    .unread-badge { background: var(--primary); color: #fff; border-radius: 99px; font-size: 11px; font-weight: 700; padding: 2px 7px; min-width: 20px; text-align: center; }
+
+    /* Main area */
+    #main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+    #chat-header { padding: 14px 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 12px; background: var(--surface); }
+    #chat-header .name { font-weight: 600; font-size: 15px; }
+    #chat-header .status { font-size: 12px; color: var(--text-muted); }
+    #messages-area { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 8px; }
+    .msg { display: flex; gap: 8px; align-items: flex-end; max-width: 72%; }
+    .msg.mine { align-self: flex-end; flex-direction: row-reverse; }
+    .msg .bubble { padding: 10px 14px; border-radius: 18px; font-size: 14px; line-height: 1.5; max-width: 100%; word-break: break-word; }
+    .msg.theirs .bubble { background: var(--bubble-them); color: var(--bubble-them-text); border-bottom-left-radius: 4px; }
+    .msg.mine .bubble { background: var(--bubble-me); color: var(--bubble-me-text); border-bottom-right-radius: 4px; }
+    .msg .time { font-size: 10px; color: var(--text-muted); padding-bottom: 2px; white-space: nowrap; }
+    #message-input-area { padding: 14px 16px; border-top: 1px solid var(--border); display: flex; gap: 10px; align-items: flex-end; background: var(--surface); }
+    #message-input-area textarea { resize: none; min-height: 42px; max-height: 120px; border-radius: 10px; line-height: 1.5; }
+    #message-input-area button { width: 42px; height: 42px; border-radius: 10px; background: var(--primary); color: #fff; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    #message-input-area button:hover { background: var(--primary-hover); }
+    #empty-state { flex: 1; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 12px; color: var(--text-muted); }
+    #empty-state h3 { font-size: 17px; color: var(--text); }
+
+    /* Friends panel */
+    #friends-panel { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 24px; }
+    #friends-panel h2 { font-size: 22px; font-weight: 700; }
+    .section-label { font-size: 12px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: .6px; margin-bottom: 10px; }
+    .person-card { display: flex; align-items: center; gap: 12px; padding: 12px; background: var(--surface); border-radius: var(--radius); border: 1px solid var(--border); }
+    .person-card .info { flex: 1; min-width: 0; }
+    .person-card .display-name { font-size: 14px; font-weight: 600; }
+    .person-card .username { font-size: 12px; color: var(--text-muted); }
+    .person-card .actions { display: flex; gap: 6px; }
+    #search-input-wrap { position: relative; }
+    #search-input-wrap input { padding-left: 36px; }
+    #search-icon { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--text-muted); pointer-events: none; }
+    .empty-list { color: var(--text-muted); font-size: 14px; text-align: center; padding: 20px 0; }
+
+    /* Loader overlay */
+    #loader { position: fixed; inset: 0; background: var(--bg); display: flex; align-items: center; justify-content: center; z-index: 999; }
+    #loader .logo { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+    #loader .logo-icon { width: 56px; height: 56px; background: var(--primary); border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+    #loader .logo-text { font-size: 24px; font-weight: 800; }
+
+    @media (max-width: 640px) {
+      #sidebar { display: none; }
+      #sidebar.mobile-open { display: flex; position: fixed; inset: 0; z-index: 50; width: 100%; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Loading overlay -->
+<div id="loader">
+  <div class="logo">
+    <div class="logo-icon">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+      </svg>
+    </div>
+    <div class="logo-text">Chatly</div>
+    <div class="spinner"></div>
+  </div>
+</div>
+
+<!-- Landing -->
+<div id="view-landing" class="hidden">
+  <div class="brand">
+    <div class="brand-icon">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+      </svg>
+    </div>
+    Chatly
+  </div>
+  <h1>Messages that feel <span style="color:var(--primary)">alive.</span></h1>
+  <p>A slick, modern messaging app. Add friends, start conversations, and chat in real time.</p>
+  <div class="ctas">
+    <button class="btn-primary" onclick="showAuth('sign-up')">Get started</button>
+    <button class="btn-secondary" onclick="showAuth('sign-in')">Sign in</button>
+  </div>
+</div>
+
+<!-- Auth (Clerk mount) -->
+<div id="view-auth" class="hidden">
+  <div id="clerk-mount"></div>
+</div>
+
+<!-- App shell -->
+<div id="view-app" class="hidden">
+  <div id="sidebar">
+    <div id="sidebar-header">
+      <div class="brand">
+        <div class="brand-dot">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+          </svg>
+        </div>
+        Chatly
+      </div>
+    </div>
+    <div id="sidebar-nav">
+      <button id="nav-chats" class="active" onclick="switchTab('chats')">Messages</button>
+      <button id="nav-friends" onclick="switchTab('friends')">Friends</button>
+    </div>
+    <div id="sidebar-content">
+      <div id="conv-list"></div>
+      <div id="friends-sidebar" class="hidden">
+        <div style="padding:12px 14px;font-size:12px;color:var(--text-muted);font-weight:600;text-transform:uppercase;letter-spacing:.5px">Friends</div>
+        <div id="friends-quick-list"></div>
+      </div>
+    </div>
+    <div id="sidebar-footer">
+      <div class="avatar" id="me-avatar" style="width:32px;height:32px;font-size:13px"></div>
+      <span class="user-name" id="me-name"></span>
+      <button onclick="doSignOut()" title="Sign out">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <div id="main">
+    <!-- Empty state -->
+    <div id="empty-state">
+      <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="opacity:.3"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      <h3>Select a conversation</h3>
+      <p style="font-size:14px">Choose a friend to message, or add someone new.</p>
+    </div>
+
+    <!-- Chat view -->
+    <div id="chat-view" class="hidden" style="display:flex;flex-direction:column;height:100%">
+      <div id="chat-header">
+        <div class="avatar" id="chat-avatar" style="width:38px;height:38px;font-size:15px"></div>
+        <div>
+          <div class="name" id="chat-name"></div>
+          <div class="status">Active now</div>
+        </div>
+      </div>
+      <div id="messages-area"></div>
+      <div id="message-input-area">
+        <textarea id="msg-input" placeholder="Message..." rows="1" onkeydown="handleMsgKey(event)"></textarea>
+        <button onclick="sendMsg()" title="Send">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Friends panel -->
+    <div id="friends-panel" class="hidden">
+      <h2>Friends</h2>
+
+      <!-- Search users -->
+      <div>
+        <div class="section-label">Add someone</div>
+        <div id="search-input-wrap">
+          <span id="search-icon">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          </span>
+          <input id="search-input" type="text" placeholder="Search by name..." oninput="debounceSearch()" />
+        </div>
+        <div id="search-results" style="margin-top:10px;display:flex;flex-direction:column;gap:8px"></div>
+      </div>
+
+      <!-- Pending requests -->
+      <div id="requests-section">
+        <div class="section-label">Friend requests</div>
+        <div id="requests-list" style="display:flex;flex-direction:column;gap:8px"></div>
+      </div>
+
+      <!-- My friends -->
+      <div>
+        <div class="section-label">My friends</div>
+        <div id="friends-list" style="display:flex;flex-direction:column;gap:8px"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const API = 'http://localhost/api';
+  const PK = 'pk_test_YWR2YW5jZWQtZWVsLTExLmNsZXJrLmFjY291bnRzLmRldiQ';
+
+  let clerkInstance = null;
+  let currentUser = null;
+  let currentConvId = null;
+  let msgPollTimer = null;
+  let convPollTimer = null;
+  let searchTimer = null;
+  let conversationsData = [];
+  let unreadCounts = {};
+  let currentTab = 'chats';
+
+  // ---- Clerk init ----
+  async function initClerk() {
+    const script = document.createElement('script');
+    script.src = 'https://cdn.jsdelivr.net/npm/@clerk/clerk-js@5/dist/clerk.browser.js';
+    script.crossOrigin = 'anonymous';
+    document.head.appendChild(script);
+    await new Promise(r => { script.onload = r; });
+
+    clerkInstance = new window.Clerk(PK);
+    await clerkInstance.load({ routerPush: (path) => {}, routerReplace: (path) => {} });
+
+    if (clerkInstance.user) {
+      await onSignedIn();
+    } else {
+      showLanding();
+    }
+
+    clerkInstance.addListener(async ({ user }) => {
+      if (user && !currentUser) {
+        await onSignedIn();
+      } else if (!user && currentUser) {
+        currentUser = null;
+        stopPolling();
+        showLanding();
+      }
+    });
+
+    hide('loader');
+  }
+
+  async function onSignedIn() {
+    const u = clerkInstance.user;
+    if (!u) return;
+    try {
+      await apiFetch('/users/me', 'PUT', {
+        displayName: u.fullName || u.username || u.primaryEmailAddress?.emailAddress?.split('@')[0] || 'User',
+        username: u.username || u.id.replace('user_', '').slice(0, 20),
+        avatarUrl: u.imageUrl || null,
+      });
+      currentUser = await apiFetch('/users/me');
+    } catch(e) { /* ignore */ }
+    showApp();
+    await loadConversations();
+    startPolling();
+    updateMeBar();
+  }
+
+  // ---- Views ----
+  function show(id) { document.getElementById(id)?.classList.remove('hidden'); }
+  function hide(id) { document.getElementById(id)?.classList.add('hidden'); }
+  function showOnly(viewId) {
+    ['view-landing','view-auth','view-app'].forEach(v => document.getElementById(v).classList.add('hidden'));
+    show(viewId);
+  }
+  function showLanding() { stopPolling(); showOnly('view-landing'); }
+  function showApp() { showOnly('view-app'); }
+  function showAuth(mode) {
+    showOnly('view-auth');
+    const mount = document.getElementById('clerk-mount');
+    mount.innerHTML = '';
+    if (mode === 'sign-in') {
+      clerkInstance.mountSignIn(mount);
+    } else {
+      clerkInstance.mountSignUp(mount);
+    }
+  }
+
+  function doSignOut() {
+    stopPolling();
+    currentUser = null;
+    currentConvId = null;
+    clerkInstance.signOut().then(() => showLanding());
+  }
+
+  // ---- API helper ----
+  async function apiFetch(path, method='GET', body=null) {
+    const opts = { method, credentials: 'include', headers: {} };
+    if (body) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
+    const r = await fetch(API + path, opts);
+    if (!r.ok) { const e = await r.json().catch(() => ({})); throw new Error(e.error || r.statusText); }
+    return r.json();
+  }
+
+  // ---- Conversations ----
+  async function loadConversations() {
+    try {
+      conversationsData = await apiFetch('/conversations');
+      const counts = await apiFetch('/conversations/unread-counts');
+      unreadCounts = {};
+      counts.forEach(c => { unreadCounts[c.conversationId] = c.count; });
+      renderConvList();
+    } catch(e) { /* ignore */ }
+  }
+
+  function renderConvList() {
+    const el = document.getElementById('conv-list');
+    if (!conversationsData.length) {
+      el.innerHTML = '<div class="empty-list">No conversations yet.<br>Add a friend to start chatting.</div>';
+      return;
+    }
+    el.innerHTML = conversationsData.map(c => {
+      const unread = unreadCounts[c.id] || 0;
+      const initials = (c.otherUser?.displayName || '?').split(' ').map(w => w[0]).join('').slice(0,2).toUpperCase();
+      const active = currentConvId === c.id ? ' active' : '';
+      const lastMsg = c.lastMessage ? escHtml(c.lastMessage.content.slice(0,40)) : '<em style="color:var(--text-muted)">No messages yet</em>';
+      const badge = unread > 0 ? `<span class="unread-badge">${unread}</span>` : '';
+      return `<div class="conv-item${active}" onclick="openConv(${c.id})" data-conv-id="${c.id}">
+        <div class="avatar" style="width:40px;height:40px;font-size:14px${c.otherUser?.avatarUrl ? '' : ''}">${c.otherUser?.avatarUrl ? `<img src="${c.otherUser.avatarUrl}" style="width:40px;height:40px;border-radius:50%;object-fit:cover" />` : initials}</div>
+        <div class="info">
+          <div class="name">${escHtml(c.otherUser?.displayName || '?')} ${badge}</div>
+          <div class="last-msg">${lastMsg}</div>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  async function openConv(id) {
+    currentConvId = id;
+    const conv = conversationsData.find(c => c.id === id);
+    if (!conv) return;
+
+    hide('empty-state');
+    hide('friends-panel');
+    const chatView = document.getElementById('chat-view');
+    chatView.style.display = 'flex';
+    chatView.classList.remove('hidden');
+
+    // Update header
+    const initials = (conv.otherUser?.displayName || '?').split(' ').map(w => w[0]).join('').slice(0,2).toUpperCase();
+    const avatarEl = document.getElementById('chat-avatar');
+    if (conv.otherUser?.avatarUrl) {
+      avatarEl.innerHTML = `<img src="${conv.otherUser.avatarUrl}" style="width:38px;height:38px;border-radius:50%;object-fit:cover" />`;
+    } else {
+      avatarEl.textContent = initials;
+    }
+    document.getElementById('chat-name').textContent = conv.otherUser?.displayName || '?';
+
+    // Highlight in sidebar
+    document.querySelectorAll('.conv-item').forEach(el => el.classList.remove('active'));
+    document.querySelector(`[data-conv-id="${id}"]`)?.classList.add('active');
+
+    await loadMessages();
+    switchTab('chats');
+  }
+
+  async function loadMessages() {
+    if (!currentConvId) return;
+    try {
+      const msgs = await apiFetch(`/conversations/${currentConvId}/messages`);
+      renderMessages(msgs);
+      // Clear unread
+      unreadCounts[currentConvId] = 0;
+      renderConvList();
+    } catch(e) { /* ignore */ }
+  }
+
+  function renderMessages(msgs) {
+    const area = document.getElementById('messages-area');
+    if (!msgs.length) {
+      area.innerHTML = '<div style="color:var(--text-muted);font-size:14px;text-align:center;padding:40px 0">Say hello!</div>';
+      return;
+    }
+    area.innerHTML = msgs.map(m => {
+      const mine = m.senderId === currentUser?.id;
+      const time = new Date(m.createdAt).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+      return `<div class="msg ${mine ? 'mine' : 'theirs'}">
+        ${!mine ? `<div class="avatar" style="width:28px;height:28px;font-size:11px">${m.sender?.avatarUrl ? `<img src="${m.sender.avatarUrl}" style="width:28px;height:28px;border-radius:50%;object-fit:cover">` : (m.sender?.displayName||'?').slice(0,2).toUpperCase()}</div>` : ''}
+        <div style="display:flex;flex-direction:column;gap:3px;align-items:${mine?'flex-end':'flex-start'}">
+          <div class="bubble">${escHtml(m.content)}</div>
+          <div class="time">${time}</div>
+        </div>
+      </div>`;
+    }).join('');
+    area.scrollTop = area.scrollHeight;
+  }
+
+  async function sendMsg() {
+    const input = document.getElementById('msg-input');
+    const content = input.value.trim();
+    if (!content || !currentConvId) return;
+    input.value = '';
+    input.style.height = 'auto';
+    try {
+      await apiFetch(`/conversations/${currentConvId}/messages`, 'POST', { content });
+      await loadMessages();
+      await loadConversations();
+    } catch(e) { alert('Failed to send: ' + e.message); }
+  }
+
+  function handleMsgKey(e) {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMsg(); }
+    // auto-resize textarea
+    const t = e.target;
+    setTimeout(() => { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 120) + 'px'; }, 0);
+  }
+
+  // ---- Polling ----
+  function startPolling() {
+    stopPolling();
+    convPollTimer = setInterval(async () => {
+      await loadConversations();
+      if (currentConvId) await loadMessages();
+    }, 3000);
+  }
+  function stopPolling() {
+    clearInterval(convPollTimer);
+    clearInterval(msgPollTimer);
+  }
+
+  // ---- Tabs ----
+  function switchTab(tab) {
+    currentTab = tab;
+    document.getElementById('nav-chats').classList.toggle('active', tab === 'chats');
+    document.getElementById('nav-friends').classList.toggle('active', tab === 'friends');
+    document.getElementById('conv-list').classList.toggle('hidden', tab !== 'chats');
+    document.getElementById('friends-sidebar').classList.toggle('hidden', tab !== 'friends');
+
+    if (tab === 'friends') {
+      hide('chat-view');
+      hide('empty-state');
+      show('friends-panel');
+      loadFriendsPanel();
+    } else {
+      hide('friends-panel');
+      if (!currentConvId) {
+        show('empty-state');
+        const chatView = document.getElementById('chat-view');
+        chatView.style.display = 'none';
+      }
+    }
+  }
+
+  // ---- Friends ----
+  async function loadFriendsPanel() {
+    loadRequests();
+    loadFriendsList();
+    loadFriendsQuick();
+  }
+
+  async function loadRequests() {
+    try {
+      const reqs = await apiFetch('/friend-requests');
+      const el = document.getElementById('requests-list');
+      if (!reqs.length) {
+        el.innerHTML = '<div class="empty-list">No pending requests.</div>';
+        return;
+      }
+      el.innerHTML = reqs.map(r => {
+        const initials = (r.fromUser?.displayName || '?').split(' ').map(w => w[0]).join('').slice(0,2).toUpperCase();
+        return `<div class="person-card">
+          <div class="avatar" style="width:38px;height:38px;font-size:14px">${r.fromUser?.avatarUrl ? `<img src="${r.fromUser.avatarUrl}" style="width:38px;height:38px;border-radius:50%;object-fit:cover">` : initials}</div>
+          <div class="info"><div class="display-name">${escHtml(r.fromUser?.displayName||'?')}</div><div class="username">@${escHtml(r.fromUser?.username||'')}</div></div>
+          <div class="actions">
+            <button class="btn-sm btn-success" onclick="acceptReq(${r.id})">Accept</button>
+            <button class="btn-sm btn-danger" onclick="declineReq(${r.id})">Decline</button>
+          </div>
+        </div>`;
+      }).join('');
+    } catch(e) {}
+  }
+
+  async function acceptReq(id) {
+    try { await apiFetch(`/friend-requests/${id}/accept`, 'PATCH'); loadFriendsPanel(); } catch(e) { alert(e.message); }
+  }
+  async function declineReq(id) {
+    try { await apiFetch(`/friend-requests/${id}/decline`, 'PATCH'); loadFriendsPanel(); } catch(e) { alert(e.message); }
+  }
+
+  async function loadFriendsList() {
+    try {
+      const friends = await apiFetch('/friends');
+      const el = document.getElementById('friends-list');
+      if (!friends.length) {
+        el.innerHTML = '<div class="empty-list">No friends yet. Search above to add someone.</div>';
+        return;
+      }
+      el.innerHTML = friends.map(f => {
+        const initials = (f.displayName || '?').split(' ').map(w => w[0]).join('').slice(0,2).toUpperCase();
+        return `<div class="person-card">
+          <div class="avatar" style="width:38px;height:38px;font-size:14px">${f.avatarUrl ? `<img src="${f.avatarUrl}" style="width:38px;height:38px;border-radius:50%;object-fit:cover">` : initials}</div>
+          <div class="info"><div class="display-name">${escHtml(f.displayName)}</div><div class="username">@${escHtml(f.username)}</div></div>
+          <div class="actions">
+            <button class="btn-sm btn-primary" onclick="startChatWith(${f.id})">Message</button>
+          </div>
+        </div>`;
+      }).join('');
+    } catch(e) {}
+  }
+
+  async function loadFriendsQuick() {
+    try {
+      const friends = await apiFetch('/friends');
+      const el = document.getElementById('friends-quick-list');
+      if (!friends.length) {
+        el.innerHTML = '<div style="padding:8px 14px;font-size:13px;color:var(--text-muted)">No friends yet.</div>';
+        return;
+      }
+      el.innerHTML = friends.map(f => {
+        const initials = (f.displayName || '?').split(' ').map(w => w[0]).join('').slice(0,2).toUpperCase();
+        return `<div class="conv-item" onclick="startChatWith(${f.id})">
+          <div class="avatar" style="width:36px;height:36px;font-size:13px">${f.avatarUrl ? `<img src="${f.avatarUrl}" style="width:36px;height:36px;border-radius:50%;object-fit:cover">` : initials}</div>
+          <div class="info"><div class="name" style="font-size:13px">${escHtml(f.displayName)}</div></div>
+        </div>`;
+      }).join('');
+    } catch(e) {}
+  }
+
+  async function startChatWith(userId) {
+    try {
+      const conv = await apiFetch('/conversations', 'POST', { otherUserId: userId });
+      await loadConversations();
+      switchTab('chats');
+      openConv(conv.id);
+    } catch(e) { alert(e.message); }
+  }
+
+  // ---- Search ----
+  function debounceSearch() {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(doSearch, 350);
+  }
+
+  async function doSearch() {
+    const q = document.getElementById('search-input').value.trim();
+    const el = document.getElementById('search-results');
+    if (!q) { el.innerHTML = ''; return; }
+    try {
+      const users = await apiFetch('/users/search?q=' + encodeURIComponent(q));
+      if (!users.length) {
+        el.innerHTML = '<div class="empty-list">No users found.</div>';
+        return;
+      }
+      el.innerHTML = users.map(u => {
+        const initials = (u.displayName || '?').split(' ').map(w => w[0]).join('').slice(0,2).toUpperCase();
+        return `<div class="person-card">
+          <div class="avatar" style="width:38px;height:38px;font-size:14px">${u.avatarUrl ? `<img src="${u.avatarUrl}" style="width:38px;height:38px;border-radius:50%;object-fit:cover">` : initials}</div>
+          <div class="info"><div class="display-name">${escHtml(u.displayName)}</div><div class="username">@${escHtml(u.username)}</div></div>
+          <div class="actions">
+            <button class="btn-sm btn-primary" onclick="sendReq(${u.id}, this)">Add friend</button>
+          </div>
+        </div>`;
+      }).join('');
+    } catch(e) { el.innerHTML = '<div class="empty-list">Search failed.</div>'; }
+  }
+
+  async function sendReq(userId, btn) {
+    try {
+      btn.disabled = true; btn.textContent = 'Sent!';
+      await apiFetch('/friend-requests', 'POST', { toUserId: userId });
+    } catch(e) { btn.disabled = false; btn.textContent = 'Add friend'; alert(e.message); }
+  }
+
+  // ---- User bar ----
+  function updateMeBar() {
+    if (!currentUser) return;
+    const nameEl = document.getElementById('me-name');
+    const avatarEl = document.getElementById('me-avatar');
+    nameEl.textContent = currentUser.displayName;
+    if (currentUser.avatarUrl) {
+      avatarEl.innerHTML = `<img src="${currentUser.avatarUrl}" style="width:32px;height:32px;border-radius:50%;object-fit:cover">`;
+    } else {
+      avatarEl.textContent = currentUser.displayName.split(' ').map(w => w[0]).join('').slice(0,2).toUpperCase();
+    }
+  }
+
+  // ---- Utils ----
+  function escHtml(str) {
+    return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  // ---- Boot ----
+  window.addEventListener('DOMContentLoaded', initClerk);
+</script>
+</body>
+</html>
